@@ -4,22 +4,28 @@ using UnityEngine;
 
 namespace HoldEm
 {
-    /// <summary>Card and chip sounds, built from scratch so there are no audio files to ship.</summary>
+    /// <summary>Card, chip, winning and losing sounds, built from scratch so there are no audio files to ship.</summary>
     public sealed class Sounds : MonoBehaviour
     {
         private const int Rate = 44100;
 
         private AudioSource speaker;
-        private AudioClip[] cards, chips;
+        private AudioClip[] cards, chips, tunes, cheers, sadTunes, awws;
         private System.Random random;
 
         /// <summary>How many of each have been asked for.</summary>
         public int CardCount { get; private set; }
         public int ChipCount { get; private set; }
         public int FanfareCount { get; private set; }
+        public int CheerCount { get; private set; }
+        public int LoseCount { get; private set; }
 
         public AudioClip CardClip => cards[0];
         public AudioClip ChipClip => chips[0];
+        public AudioClip TuneClip => tunes[0];
+        public AudioClip CheerClip => cheers[0];
+        public AudioClip SadClip => sadTunes[0];
+        public AudioClip AwwClip => awws[0];
 
         private void Awake()
         {
@@ -38,11 +44,15 @@ namespace HoldEm
 
             cards = Recorded("card", cards);
             chips = Recorded("chip", chips);
+            tunes = Recorded("music", new[] { MakeTune() });
+            cheers = Recorded("cheer", new[] { MakeCheer() });
+            sadTunes = Recorded("sad", new[] { MakeSadTune() });
+            awws = Recorded("aww", new[] { MakeAww() });
         }
 
         /// <summary>
-        /// Recordings in Assets/Resources/Sounds whose names start with "card" or "chip"
-        /// are used in place of the generated sounds.
+        /// Recordings in Assets/Resources/Sounds whose names start with "card", "chip",
+        /// "music", "cheer", "sad" or "aww" are used in place of the generated sounds.
         /// </summary>
         private static AudioClip[] Recorded(string prefix, AudioClip[] otherwise)
         {
@@ -57,25 +67,203 @@ namespace HoldEm
             speaker.PlayOneShot(cards[random.Next(cards.Length)], 0.5f);
         }
 
-        /// <summary>A rising four-note tune for a big win.</summary>
-        public void Fanfare()
+        /// <summary>Music and a cheering crowd for a winning hand; more of both for winning the table.</summary>
+        public void Win(bool wholeTable)
         {
             FanfareCount++;
-            float[] notes = { 523.25f, 659.25f, 783.99f, 1046.5f };
-            var samples = new float[(int)(Rate * 0.9f)];
+            CheerCount++;
+            speaker.PlayOneShot(tunes[random.Next(tunes.Length)], wholeTable ? 0.75f : 0.55f);
+            speaker.PlayOneShot(cheers[random.Next(cheers.Length)], wholeTable ? 0.9f : 0.6f);
+            if (wholeTable)
+                StartCoroutine(Encore());
+        }
 
-            for (int n = 0; n < notes.Length; n++)
+        private IEnumerator Encore()
+        {
+            yield return new WaitForSeconds(1.8f);
+            CheerCount++;
+            speaker.PlayOneShot(cheers[random.Next(cheers.Length)], 0.9f);
+        }
+
+        /// <summary>A short brassy tune: a climb up the chord, then the whole chord held over a bass note.</summary>
+        private AudioClip MakeTune()
+        {
+            var samples = new float[(int)(Rate * 2.6f)];
+
+            // Pitch, when it starts, how long it lasts.
+            float[,] notes =
             {
-                int first = (int)(n * 0.14f * Rate);
-                for (int i = first; i < samples.Length; i++)
+                { 523.25f, 0.00f, 0.16f }, { 659.25f, 0.15f, 0.16f }, { 783.99f, 0.30f, 0.16f },
+                { 1046.5f, 0.45f, 0.35f }, { 783.99f, 0.82f, 0.18f },
+                { 1046.5f, 1.02f, 1.50f }, { 783.99f, 1.02f, 1.50f }, { 659.25f, 1.02f, 1.50f },
+                { 130.81f, 0.00f, 0.90f }, { 196.00f, 0.82f, 0.20f }, { 130.81f, 1.02f, 1.50f }
+            };
+
+            for (int n = 0; n < notes.GetLength(0); n++)
+            {
+                float pitch = notes[n, 0], length = notes[n, 2];
+                int first = (int)(notes[n, 1] * Rate);
+                int end = Math.Min(samples.Length, first + (int)(length * Rate));
+
+                for (int i = first; i < end; i++)
                 {
                     float t = (i - first) / (float)Rate;
-                    float tone = Mathf.Sin(2f * Mathf.PI * notes[n] * t) + 0.3f * Mathf.Sin(4f * Mathf.PI * notes[n] * t);
-                    samples[i] += tone * 0.17f * Mathf.Min(1f, t * 200f) * (float)Math.Exp(-t * 5f);
+                    float turn = 2f * Mathf.PI * pitch * t + (t > 0.25f ? 0.5f * Mathf.Sin(34f * t) : 0f); // vibrato
+                    float tone = Mathf.Sin(turn) + 0.5f * Mathf.Sin(2f * turn) + 0.33f * Mathf.Sin(3f * turn) + 0.2f * Mathf.Sin(4f * turn);
+                    float shape = Mathf.Min(1f, t * 60f) * Mathf.Min(1f, (length - t) * 8f) * (1f - 0.35f * t / length);
+                    samples[i] += tone * shape;
                 }
             }
 
-            speaker.PlayOneShot(Clip("fanfare", samples), 0.6f);
+            return Clip("tune", Level(samples, 0.6f));
+        }
+
+        /// <summary>A crowd: voices shouting "yeah" a moment apart, a roar behind them and clapping.</summary>
+        private AudioClip MakeCheer()
+        {
+            var samples = new float[(int)(Rate * 2.8f)];
+
+            for (int voice = 0; voice < 18; voice++)
+            {
+                float start = (float)random.NextDouble() * 0.35f;
+                float length = 1.0f + (float)random.NextDouble() * 1.1f;
+                float pitch = 170f + (float)random.NextDouble() * 230f;
+                float mouth = 0.85f + (float)random.NextDouble() * 0.3f;
+                float wobble = 20f + (float)random.NextDouble() * 15f;
+
+                // The overtones near the shape of an open mouth are the loud ones.
+                var loud = new float[10];
+                for (int k = 0; k < loud.Length; k++)
+                {
+                    float f = pitch * (k + 1);
+                    loud[k] = (Bump(f, 700f * mouth, 220f) + 0.7f * Bump(f, 1500f * mouth, 300f) + 0.25f * Bump(f, 2700f * mouth, 500f) + 0.05f) / (1f + k * 0.15f);
+                }
+
+                int first = (int)(start * Rate);
+                int end = Math.Min(samples.Length, first + (int)(length * Rate));
+                float turn = 0f;
+                for (int i = first; i < end; i++)
+                {
+                    float t = (i - first) / (float)Rate, along = t / length;
+                    // The voice swoops up and then sags.
+                    float now = pitch * (0.85f + 0.4f * Mathf.Sin(Mathf.PI * Mathf.Min(1f, along * 1.2f))) * (1f + 0.02f * Mathf.Sin(wobble * t));
+                    turn += 2f * Mathf.PI * now / Rate;
+
+                    float tone = 0f;
+                    for (int k = 0; k < loud.Length; k++)
+                        tone += loud[k] * Mathf.Sin(turn * (k + 1));
+                    samples[i] += tone * Mathf.Min(1f, t * 12f) * Mathf.Min(1f, (length - t) * 3f) * 0.12f;
+                }
+            }
+
+            // The roar of everyone too far off to pick out.
+            float low = 0f, lower = 0f;
+            for (int i = 0; i < samples.Length; i++)
+            {
+                float t = i / (float)Rate, noise = Noise();
+                low += (noise - low) * 0.25f;
+                lower += (noise - lower) * 0.05f;
+                samples[i] += (low - lower) * Mathf.Min(1f, t * 4f) * Mathf.Min(1f, (2.8f - t) * 1.2f) * 0.7f;
+            }
+
+            for (int clap = 0; clap < 130; clap++)
+            {
+                int first = (int)((0.15f + (float)random.NextDouble() * 2.45f) * Rate);
+                float size = 0.2f + (float)random.NextDouble() * 0.5f, soft = 0f;
+                for (int i = first; i < Math.Min(samples.Length, first + 900); i++)
+                {
+                    float noise = Noise();
+                    soft += (noise - soft) * 0.35f;
+                    samples[i] += (noise - soft) * (float)Math.Exp(-(i - first) / 160f) * size;
+                }
+            }
+
+            return Clip("cheer", Level(samples, 0.7f));
+        }
+
+        /// <summary>A sad tune and a sympathetic "aww" for a losing hand.</summary>
+        public void Lose()
+        {
+            LoseCount++;
+            speaker.PlayOneShot(sadTunes[random.Next(sadTunes.Length)], 0.5f);
+            speaker.PlayOneShot(awws[random.Next(awws.Length)], 0.6f);
+        }
+
+        /// <summary>The falling "wah, wah, wah, waaah" of a muted trombone.</summary>
+        private AudioClip MakeSadTune()
+        {
+            var samples = new float[(int)(Rate * 2.6f)];
+            float[] pitches = { 293.66f, 277.18f, 261.63f, 246.94f };
+            float[] starts = { 0f, 0.42f, 0.84f, 1.26f };
+            float[] lengths = { 0.36f, 0.36f, 0.36f, 1.3f };
+
+            for (int n = 0; n < pitches.Length; n++)
+            {
+                int first = (int)(starts[n] * Rate);
+                int end = Math.Min(samples.Length, first + (int)(lengths[n] * Rate));
+                float turn = 0f;
+                for (int i = first; i < end; i++)
+                {
+                    float t = (i - first) / (float)Rate;
+                    // The last note wobbles and droops.
+                    float droop = n == 3 ? 1f - 0.05f * t + 0.015f * Mathf.Sin(32f * t) * Mathf.Min(1f, t * 3f) : 1f;
+                    turn += 2f * Mathf.PI * pitches[n] * droop / Rate;
+
+                    // The mute opens and closes: the "wah".
+                    float open = Mathf.Sin(Mathf.PI * Mathf.Min(1f, t / 0.36f));
+                    if (n == 3)
+                        open = Mathf.Max(open, 0.5f);
+                    float tone = Mathf.Sin(turn);
+                    for (int k = 2; k <= 7; k++)
+                        tone += Mathf.Sin(turn * k) * (0.25f + open) / k;
+                    samples[i] += tone * Mathf.Min(1f, t * 30f) * Mathf.Min(1f, (lengths[n] - t) * 6f);
+                }
+            }
+
+            return Clip("sad", Level(samples, 0.6f));
+        }
+
+        /// <summary>A crowd saying "aww": rounded voices that start together and slide downwards.</summary>
+        private AudioClip MakeAww()
+        {
+            var samples = new float[(int)(Rate * 1.8f)];
+
+            for (int voice = 0; voice < 16; voice++)
+            {
+                float start = (float)random.NextDouble() * 0.15f;
+                float length = 1.1f + (float)random.NextDouble() * 0.5f;
+                float pitch = 150f + (float)random.NextDouble() * 200f;
+                float mouth = 0.9f + (float)random.NextDouble() * 0.2f;
+
+                var loud = new float[10];
+                for (int k = 0; k < loud.Length; k++)
+                {
+                    float f = pitch * (k + 1);
+                    loud[k] = (Bump(f, 570f * mouth, 180f) + 0.6f * Bump(f, 850f * mouth, 200f) + 0.1f * Bump(f, 2500f * mouth, 500f) + 0.03f) / (1f + k * 0.2f);
+                }
+
+                int first = (int)(start * Rate);
+                int end = Math.Min(samples.Length, first + (int)(length * Rate));
+                float turn = 0f;
+                for (int i = first; i < end; i++)
+                {
+                    float t = (i - first) / (float)Rate, along = t / length;
+                    turn += 2f * Mathf.PI * pitch * (1.1f - 0.35f * along * along) / Rate;
+
+                    float tone = 0f;
+                    for (int k = 0; k < loud.Length; k++)
+                        tone += loud[k] * Mathf.Sin(turn * (k + 1));
+                    samples[i] += tone * Mathf.Min(1f, t * 7f) * Mathf.Min(1f, (length - t) * 2.5f);
+                }
+            }
+
+            return Clip("aww", Level(samples, 0.65f));
+        }
+
+        private static float Bump(float pitch, float centre, float width)
+        {
+            float away = (pitch - centre) / width;
+            return (float)Math.Exp(-away * away);
         }
 
         /// <summary>One or more chips clattering down, a moment apart.</summary>

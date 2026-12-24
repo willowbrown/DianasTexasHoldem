@@ -47,7 +47,8 @@ Everyone starts with 1,000 chips; the blinds are 10 and 20.
 ### Rewards
 
 The house pays a bonus for winning a showdown with a big hand, and winning the whole table earns a trophy.
-Your record is saved between games.
+Winning a hand brings music and cheers; being beaten
+brings a sad tune and an "aww". Your record is saved between games.
 
 | Hand | Bonus |
 | --- | --- |

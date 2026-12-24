@@ -181,33 +181,39 @@ namespace HoldEm
                 SendViews();
         }
 
-        /// <summary>Marks your wins: once for each hand.</summary>
+        /// <summary>Marks your wins and losses: once for each hand.</summary>
         private void Reward()
         {
             if (game.Street != Street.HandOver || rewarded || (Guesting && !seated))
                 return;
             rewarded = true;
 
+            bool wonHand = false;
             foreach (HandResult result in game.Results.Where(r => r.Winner == game.Players[0]))
             {
+                wonHand = true;
                 record.WonHand(result.Amount, result.Score);
                 if (result.Bonus > 0)
                 {
                     Announce($"{HandEvaluator.Describe(result.Score).ToUpper()}!  +{result.Bonus} bonus", 5f);
                     Celebration.Confetti(160);
-                    sounds.Fanfare();
                     sounds.Chips(10);
                 }
             }
 
-            if (!game.CanStartHand && game.Players[0].Chips > 0)
+            bool champion = !game.CanStartHand && game.Players[0].Chips > 0;
+            if (champion)
             {
                 record.WonTable();
                 Announce("CHAMPION OF THE TABLE!", float.MaxValue);
                 trophy = Celebration.Trophy();
                 Celebration.Confetti(400);
-                sounds.Fanfare();
             }
+
+            if (wonHand || champion)
+                sounds.Win(champion);
+            else if (game.Players[0].Live) // stayed to the end and was beaten; folding is not losing
+                sounds.Lose();
         }
 
         private void Announce(string text, float seconds)

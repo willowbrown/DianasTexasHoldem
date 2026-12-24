@@ -2,7 +2,7 @@
 [Setup]
 AppId={{6E1B7C2A-3F4D-4B8E-9C51-2A7D90E4B1F3}
 AppName=Diana's Texas Hold'em
-AppVersion=1.1.0
+AppVersion=1.2.0
 SetupIconFile=DianasTexasHoldem.ico
 UninstallDisplayIcon={app}\DianasTexasHoldem.ico
 AppPublisher=WilBrown Creative
