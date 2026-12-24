@@ -48,7 +48,7 @@ namespace HoldEm
 
         private void Start()
         {
-            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            font = Resources.Load<Font>("Fonts/LiberationSans"); // has the card suits on every platform
             Camera view = SetUpScene();
 
             table = new GameObject("Table").AddComponent<TableView>();
