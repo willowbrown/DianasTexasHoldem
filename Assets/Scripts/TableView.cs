@@ -17,6 +17,8 @@ namespace HoldEm
         /// <summary>Cards already on the table, so only new ones fly in.</summary>
         private readonly HashSet<string> dealt = new HashSet<string>();
         private Transform moving;
+        private readonly List<GameObject> people = new List<GameObject>();
+        private int dressedFor = -1;
         private Camera view;
         private Font font;
         public Sounds sounds;
@@ -38,13 +40,28 @@ namespace HoldEm
             Ring("Cushion", 7.45f, 4.85f, 0.36f, new Color(0.12f, 0.07f, 0.05f));
             Ring("Betting line", 4.9f, 2.9f, 0.025f, new Color(0.85f, 0.75f, 0.4f));
 
-            Color[] shirts =
-            {
-                new Color(0.2f, 0.35f, 0.75f), new Color(0.75f, 0.45f, 0.1f), new Color(0.45f, 0.2f, 0.6f),
-                new Color(0.1f, 0.55f, 0.55f), new Color(0.65f, 0.15f, 0.3f)
-            };
+            Dress(0);
+        }
+
+        /// <summary>
+        /// Seats the five figures as seen from one chair, so that each keeps the same look for everyone.
+        /// </summary>
+        public void Dress(int viewer)
+        {
+            if (viewer == dressedFor)
+                return;
+            dressedFor = viewer;
+
+            foreach (GameObject person in people)
+                Destroy(person);
+            people.Clear();
+
             for (int i = 1; i <= 5; i++)
-                Person(i, shirts[i - 1]);
+            {
+                // The figure for a chair; the host's chair borrows the look of the viewer's own.
+                int chair = (viewer + i) % 6;
+                Person(i, chair == 0 ? viewer : chair);
+            }
         }
 
         /// <summary>Call before a new hand so every card is dealt afresh.</summary>
@@ -133,11 +150,18 @@ namespace HoldEm
         private static Vector3 Side(Vector3 seat) => Vector3.Cross(seat.normalized, Vector3.up);
 
         /// <summary>A player in a chair, facing the middle of the table, elbows on the cushion.</summary>
-        private void Person(int index, Color shirt)
+        private void Person(int index, int look)
         {
+            Color[] shirts =
+            {
+                new Color(0.2f, 0.35f, 0.75f), new Color(0.75f, 0.45f, 0.1f), new Color(0.45f, 0.2f, 0.6f),
+                new Color(0.1f, 0.55f, 0.55f), new Color(0.65f, 0.15f, 0.3f)
+            };
+            Color shirt = shirts[look - 1];
             Vector3 seat = Seat(index);
             var root = new GameObject("Player " + index).transform;
             root.SetParent(transform, false);
+            people.Add(root.gameObject);
             // Sit them just clear of the cushion, and high enough to rest their arms on it.
             Vector3 outward = seat.normalized;
             float edge = 1f / Mathf.Sqrt(outward.x * outward.x / (7.81f * 7.81f) + outward.z * outward.z / (5.21f * 5.21f));
@@ -158,8 +182,8 @@ namespace HoldEm
                 new Color(0.66f, 0.66f, 0.69f),  // silver
                 new Color(0.33f, 0.18f, 0.08f)   // brown
             };
-            Color skin = skins[index - 1];
-            Color hair = hairColours[index - 1];
+            Color skin = skins[look - 1];
+            Color hair = hairColours[look - 1];
 
             // How each one rests their hands: distance from the middle, turn inwards,
             // how far each hand curls (degrees) and how much higher the right one sits.
@@ -171,7 +195,7 @@ namespace HoldEm
                 (0.44f, 14f, 28f, 34f, 0f),     // relaxed and apart
                 (0.36f, 28f, 20f, 70f, 0f)      // one open, one curled
             };
-            var pose = poses[index - 1];
+            var pose = poses[look - 1];
 
             var chair = new Color(0.25f, 0.13f, 0.06f);
             var trousers = new Color(0.13f, 0.15f, 0.22f);
@@ -211,7 +235,7 @@ namespace HoldEm
             }
 
             Limb(root, new Vector3(0, 0.55f, -0.15f), new Vector3(0, 1.05f, -0.08f), 0.3f, skin);
-            Head(root, new Vector3(0, 1.4f, -0.05f), index, skin, hair);
+            Head(root, new Vector3(0, 1.4f, -0.05f), look, skin, hair);
         }
 
         /// <summary>A palm with jointed, curled fingers. Side is -1 for one hand and 1 for the other.</summary>

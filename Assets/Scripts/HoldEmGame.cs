@@ -10,7 +10,7 @@ using UnityEngine.InputSystem.UI;
 namespace HoldEm
 {
     /// <summary>Runs the match: the buttons, the bots' turns and the screen. Seat 0 is you.</summary>
-    public sealed class HoldEmGame : MonoBehaviour
+    public sealed partial class HoldEmGame : MonoBehaviour
     {
         private const int StartingChips = 1000;
 
@@ -58,6 +58,7 @@ namespace HoldEm
                 view.gameObject.AddComponent<AudioListener>();
             sounds = gameObject.AddComponent<Sounds>();
             record = new Record();
+            Application.runInBackground = true; // a host's game must not stall behind other windows
             table.sounds = sounds;
 
             BuildControls();
@@ -69,7 +70,10 @@ namespace HoldEm
             if (trophy != null)
                 Destroy(trophy);
 
-            game = new PokerGame(new[] { "You", "Ada", "Boris", "Cleo", "Dmitri", "Edna" }, StartingChips);
+            if (Guesting)
+                return;
+
+            game = new PokerGame(Names, StartingChips);
             bots = new[]
             {
                 null,
@@ -79,29 +83,43 @@ namespace HoldEm
                 new Bot(0.2, 0.2, 0.03),   // calls too much
                 new Bot(0.6, 0.9, 0.07)    // pushy
             };
+            if (hosting)
+            {
+                game.Players[0].Name = myName;
+                foreach (Guest guest in guests.Values)
+                    guest.Seated = false;
+                SeatGuests();
+            }
             Deal();
         }
 
         public void Deal()
         {
+            if (Guesting)
+                return;
+            if (hosting)
+                SeatGuests();
             if (!game.CanStartHand)
                 return;
 
             rewarded = false;
+            handNumber++;
             banner.text = "";
             table.ClearDealt();
             game.StartHand();
             Changed();
         }
 
-        private bool MatchOver => game.Street == Street.HandOver && (game.Players[0].Chips == 0 || !game.CanStartHand);
+        private bool MatchOver => game.Street == Street.HandOver && ((link == null && game.Players[0].Chips == 0) || !game.CanStartHand);
 
         private void Update()
         {
             if (bannerTimer > 0f && (bannerTimer -= Time.deltaTime) <= 0f)
                 banner.text = "";
 
-            if (game == null || game.Turn <= 0)
+            UpdateOnline();
+
+            if (game == null || Guesting || game.Turn <= 0 || GuestAt(game.Turn) != null)
                 return;
 
             botTimer -= Time.deltaTime;
@@ -115,21 +133,33 @@ namespace HoldEm
 
         private void Play(ActionType action)
         {
-            if (game.Turn != 0)
+            if (game.Turn != 0 || !actions.activeSelf)
                 return;
 
+            if (Guesting)
+            {
+                SendAction(action);
+                return;
+            }
             game.Act(action, raiseTo);
             Changed();
         }
 
         private void Changed()
         {
+            turnNumber++;
+            Show();
+        }
+
+        /// <summary>Redraws everything and, when hosting, tells the guests.</summary>
+        private void Show()
+        {
             botTimer = botDelay;
             PlaySounds();
 
-            bool yourTurn = game.Turn == 0;
+            bool yourTurn = game.Turn == 0 && (!Guesting || seated);
             actions.SetActive(yourTurn);
-            deal.gameObject.SetActive(game.Street == Street.HandOver);
+            deal.gameObject.SetActive(game.Street == Street.HandOver && !Guesting);
 
             if (yourTurn)
             {
@@ -146,12 +176,15 @@ namespace HoldEm
             table.Redraw(game);
             Reward();
             stats.text = record.ToString();
+            ShowRoom();
+            if (hosting)
+                SendViews();
         }
 
         /// <summary>Marks your wins: once for each hand.</summary>
         private void Reward()
         {
-            if (game.Street != Street.HandOver || rewarded)
+            if (game.Street != Street.HandOver || rewarded || (Guesting && !seated))
                 return;
             rewarded = true;
 
@@ -198,6 +231,8 @@ namespace HoldEm
 
         private string Status()
         {
+            if (Guesting && !seated) return "You'll be dealt in at the next hand.";
+
             if (game.Street != Street.HandOver)
             {
                 if (game.Turn == 0) return "Your turn";
@@ -314,6 +349,8 @@ namespace HoldEm
                 if (MatchOver) NewMatch();
                 else Deal();
             });
+
+            BuildOnlineButtons(canvas.transform);
         }
 
         private Text MakeText(Transform parent, Vector2 anchor, Vector2 position, Vector2 size, int fontSize, TextAnchor align)

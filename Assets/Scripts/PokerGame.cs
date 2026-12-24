@@ -47,7 +47,7 @@ namespace HoldEm
     }
 
     /// <summary>No-limit Texas hold'em. No Unity types, so it can be tested on its own.</summary>
-    public sealed class PokerGame
+    public sealed partial class PokerGame
     {
         public const int SmallBlind = 10;
         public const int BigBlind = 20;
