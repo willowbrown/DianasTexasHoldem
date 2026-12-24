@@ -11,7 +11,7 @@ Play in your browser: https://wilbrown.net/dianastexasholdem/play/
 ## Download
 
 From the [Releases page](https://github.com/willowbrown/DianasTexasHoldem/releases/latest), get
-`DianasTexasHoldem-win-x64.zip`, unzip it and run `DianasTexasHoldem.exe`, or `DianasTexasHoldem-mac.zip` for a Mac.
+`DianasTexasHoldem-Setup.zip`, unzip it and run `DianasTexasHoldem-Setup.exe` (no administrator rights needed), or `DianasTexasHoldem-mac.zip` for a Mac.
 
 The download is unsigned, so Windows SmartScreen may warn: choose **More info**, then **Run anyway**.
 
