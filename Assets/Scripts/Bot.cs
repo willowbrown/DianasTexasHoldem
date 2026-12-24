@@ -21,8 +21,12 @@ namespace HoldEm
         /// <summary>How often it bets with nothing. 0 to 1.</summary>
         public double Bluff { get; }
 
-        public Bot(double caution, double aggression, double bluff, Random random = null)
+        /// <summary>How far out its reading of its own cards can be. 0 plays them as they are.</summary>
+        public double Misjudge { get; }
+
+        public Bot(double caution, double aggression, double bluff, Random random = null, double misjudge = 0)
         {
+            Misjudge = misjudge;
             Caution = caution;
             Aggression = aggression;
             Bluff = bluff;
@@ -34,6 +38,7 @@ namespace HoldEm
             Player me = game.Players[game.Turn];
             int opponents = game.Players.Count(p => p != me && p.Live);
             double chance = WinChance(me.Hole, game.Board, opponents);
+            chance = Math.Min(1, Math.Max(0, chance + (random.NextDouble() * 2 - 1) * Misjudge));
 
             // 1.0 is an average hand for this many players, so 1.5 is well above it.
             double strength = chance * (opponents + 1);

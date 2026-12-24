@@ -34,7 +34,8 @@ single-player.
 
 ## How to play
 
-Everyone starts with 1,000 chips; the blinds are 10 and 20.
+Against the computer alone you start with 2,000 chips and each opponent with 1,000; at an online table everyone
+starts with 1,000. The blinds are 10 and 20.
 
 | Action | Control |
 | --- | --- |

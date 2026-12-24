@@ -74,15 +74,20 @@ namespace HoldEm
                 return;
 
             game = new PokerGame(Names, StartingChips);
+            // The opponents misread their own cards somewhat, which makes them easier to beat.
+            const double Misjudge = 0.3;
             bots = new[]
             {
                 null,
-                new Bot(0.8, 0.4, 0.02),   // careful
-                new Bot(0.3, 0.8, 0.10),   // wild
-                new Bot(0.5, 0.5, 0.05),   // steady
-                new Bot(0.2, 0.2, 0.03),   // calls too much
-                new Bot(0.6, 0.9, 0.07)    // pushy
+                new Bot(0.8, 0.4, 0.02, misjudge: Misjudge),   // careful
+                new Bot(0.3, 0.8, 0.10, misjudge: Misjudge),   // wild
+                new Bot(0.5, 0.5, 0.05, misjudge: Misjudge),   // steady
+                new Bot(0.2, 0.2, 0.03, misjudge: Misjudge),   // calls too much
+                new Bot(0.6, 0.9, 0.07, misjudge: Misjudge)    // pushy
             };
+            // Against the computer alone you start with a bigger stack; with friends, all are equal.
+            if (!hosting)
+                game.Players[0].Chips = 2 * StartingChips;
             if (hosting)
             {
                 game.Players[0].Name = myName;
