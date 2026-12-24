@@ -1,8 +1,9 @@
-; Put the Windows build of the game in ..\Build first, then compile with Inno Setup 6.
+; Put the Windows build of the game in ..\Build and compile Start.cs there as PlayHoldem.exe
+; (csc /target:winexe /win32icon:DianasTexasHoldem.ico), then compile this with Inno Setup 6.
 [Setup]
 AppId={{6E1B7C2A-3F4D-4B8E-9C51-2A7D90E4B1F3}
 AppName=Diana's Texas Hold'em
-AppVersion=1.2.0
+AppVersion=1.2.1
 SetupIconFile=DianasTexasHoldem.ico
 UninstallDisplayIcon={app}\DianasTexasHoldem.ico
 AppPublisher=WilBrown Creative
@@ -22,8 +23,8 @@ Source: "..\Build\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion; Exc
 Source: "DianasTexasHoldem.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Diana's Texas Hold'em"; Filename: "{app}\DianasTexasHoldem.exe"; IconFilename: "{app}\DianasTexasHoldem.ico"
-Name: "{autodesktop}\Diana's Texas Hold'em"; Filename: "{app}\DianasTexasHoldem.exe"; IconFilename: "{app}\DianasTexasHoldem.ico"; Tasks: desktopicon
+Name: "{group}\Diana's Texas Hold'em"; Filename: "{app}\PlayHoldem.exe"; IconFilename: "{app}\DianasTexasHoldem.ico"
+Name: "{autodesktop}\Diana's Texas Hold'em"; Filename: "{app}\PlayHoldem.exe"; IconFilename: "{app}\DianasTexasHoldem.ico"; Tasks: desktopicon
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
