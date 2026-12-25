@@ -119,7 +119,7 @@ namespace HoldEm
 
             Color plate = game.Turn == index ? new Color(0.85f, 0.65f, 0.05f, 0.95f) : new Color(0, 0, 0, 0.75f);
             string text = $"{p.Name}  {p.Chips}\n{p.LastAction}";
-            Vector3 platePosition = you ? new Vector3(-2.7f, 0.9f, -4.1f) : seat * 1.2f + Vector3.up * 3.35f;
+            Vector3 platePosition = you ? new Vector3(-2.7f, 0.9f, -4.1f) : seat * 1.2f + (Mathf.Abs(seat.x) < 1f ? new Vector3(2.3f, 3f, 0) : Vector3.up * 4.15f); // the far chair sits under the message
             Plate(platePosition, text, 210, 74, plate);
 
             if (p.Chips > 0)
@@ -149,182 +149,39 @@ namespace HoldEm
 
         private static Vector3 Side(Vector3 seat) => Vector3.Cross(seat.normalized, Vector3.up);
 
-        /// <summary>A player in a chair, facing the middle of the table, elbows on the cushion.</summary>
+        /// <summary>A player in a chair, facing the middle of the table, hands resting on the cushion.</summary>
         private void Person(int index, int look)
         {
-            Color[] shirts =
-            {
-                new Color(0.2f, 0.35f, 0.75f), new Color(0.75f, 0.45f, 0.1f), new Color(0.45f, 0.2f, 0.6f),
-                new Color(0.1f, 0.55f, 0.55f), new Color(0.65f, 0.15f, 0.3f)
-            };
-            Color shirt = shirts[look - 1];
+            // Rocketbox figures are built in metres; this is how many table units make one.
+            const float Size = 5f;
+
             Vector3 seat = Seat(index);
             var root = new GameObject("Player " + index).transform;
             root.SetParent(transform, false);
             people.Add(root.gameObject);
-            // Sit them just clear of the cushion, and high enough to rest their arms on it.
             Vector3 outward = seat.normalized;
             float edge = 1f / Mathf.Sqrt(outward.x * outward.x / (7.81f * 7.81f) + outward.z * outward.z / (5.21f * 5.21f));
-            root.localPosition = outward * (edge + 0.64f) + Vector3.up * 0.5f;
             root.localRotation = Quaternion.LookRotation(-seat);
 
             // Ada, Boris, Cleo, Dmitri, Edna.
-            Color[] skins =
-            {
-                new Color(0.93f, 0.74f, 0.6f), new Color(0.55f, 0.36f, 0.24f), new Color(0.96f, 0.8f, 0.68f),
-                new Color(0.82f, 0.6f, 0.44f), new Color(0.68f, 0.47f, 0.32f)
-            };
-            Color[] hairColours =
-            {
-                new Color(0.62f, 0.18f, 0.06f),  // red
-                new Color(0.05f, 0.04f, 0.04f),  // black
-                new Color(0.93f, 0.76f, 0.32f),  // blonde
-                new Color(0.66f, 0.66f, 0.69f),  // silver
-                new Color(0.33f, 0.18f, 0.08f)   // brown
-            };
-            Color skin = skins[look - 1];
-            Color hair = hairColours[look - 1];
+            GameObject avatar = Instantiate(Resources.Load<GameObject>("Avatars/Player" + look), root);
+            var pose = avatar.GetComponent<AvatarIdle>();
+            avatar.transform.localScale *= Size;
 
-            // How each one rests their hands: distance from the middle, turn inwards,
-            // how far each hand curls (degrees) and how much higher the right one sits.
-            var poses = new (float apart, float turn, float leftCurl, float rightCurl, float lift)[]
-            {
-                (0.2f, 42f, 38f, 38f, 0.05f),   // fingers laced
-                (0.3f, 18f, 75f, 75f, 0f),      // loose fists
-                (0.22f, 50f, 22f, 30f, 0.11f),  // one hand over the other
-                (0.44f, 14f, 28f, 34f, 0f),     // relaxed and apart
-                (0.36f, 28f, 20f, 70f, 0f)      // one open, one curled
-            };
-            var pose = poses[look - 1];
+            // Put the hands on the cushion, whatever the figure's own posture.
+            root.localPosition = outward * (edge - 0.2f + pose.hands.z * Size);
+            avatar.transform.localPosition = Vector3.up * (0.42f - pose.hands.y * Size);
 
+            // The chair goes wherever that leaves the hips.
             var chair = new Color(0.25f, 0.13f, 0.06f);
-            var trousers = new Color(0.13f, 0.15f, 0.22f);
-            var shoe = new Color(0.07f, 0.05f, 0.04f);
-
-            Block(root, new Vector3(0, -1.7f, -0.2f), new Vector3(1.6f, 0.2f, 1.3f), chair);
-            Block(root, new Vector3(0, -0.6f, -0.82f), new Vector3(1.5f, 2.2f, 0.18f), chair);
+            float back = pose.hips.z * Size;
+            float top = avatar.transform.localPosition.y + pose.hips.y * Size - 0.75f;
+            Block(root, new Vector3(0, top - 0.1f, back), new Vector3(2.4f, 0.2f, 1.9f), chair);
+            Block(root, new Vector3(0, top + 1.3f, back - 1.05f), new Vector3(2.3f, 2.8f, 0.18f), chair);
+            float leg = top - 0.2f - FloorY;
             for (int x = -1; x <= 1; x += 2)
                 for (int z = -1; z <= 1; z += 2)
-                    Block(root, new Vector3(x * 0.65f, -2.95f, z * 0.5f - 0.2f), new Vector3(0.18f, 2.4f, 0.18f), chair);
-
-            // Trunk: hips, waist, chest and the line of the shoulders.
-            Limb(root, new Vector3(-0.22f, -1.35f, -0.2f), new Vector3(0.22f, -1.35f, -0.2f), 0.6f, trousers);
-            Limb(root, new Vector3(0, -1.15f, -0.2f), new Vector3(0, -0.2f, -0.18f), 0.72f, shirt);
-            Shape(PrimitiveType.Sphere, "Chest", root, new Vector3(0, 0.1f, -0.15f), new Vector3(1.15f, 1.1f, 0.7f), shirt);
-            Limb(root, new Vector3(-0.55f, 0.45f, -0.18f), new Vector3(0.55f, 0.45f, -0.18f), 0.42f, shirt);
-
-            for (int x = -1; x <= 1; x += 2)
-            {
-                var shoulder = new Vector3(x * 0.66f, 0.45f, -0.15f);
-                var elbow = new Vector3(x * 0.95f, -0.14f, 0.38f);
-                var wrist = new Vector3(x * pose.apart, x < 0 ? 0.01f : 0.01f + pose.lift, 0.96f);
-
-                Limb(root, shoulder, elbow, 0.32f, shirt);
-                Shape(PrimitiveType.Sphere, "Elbow", root, elbow, Vector3.one * 0.33f, shirt);
-                Limb(root, elbow, Vector3.Lerp(elbow, wrist, 0.8f), 0.25f, shirt);
-                Limb(root, Vector3.Lerp(elbow, wrist, 0.82f), wrist, 0.2f, skin);
-
-                Hand(root, wrist, x, pose.turn, x < 0 ? pose.leftCurl : pose.rightCurl, skin);
-
-                var hip = new Vector3(x * 0.3f, -1.4f, -0.15f);
-                var knee = new Vector3(x * 0.36f, -1.45f, 0.75f);
-                var ankle = new Vector3(x * 0.36f, -3.8f, 0.8f);
-                Limb(root, hip, knee, 0.46f, trousers);
-                Limb(root, knee, ankle, 0.34f, trousers);
-                Shape(PrimitiveType.Sphere, "Shoe", root, ankle + new Vector3(0, -0.14f, 0.16f), new Vector3(0.36f, 0.24f, 0.62f), shoe);
-            }
-
-            Limb(root, new Vector3(0, 0.55f, -0.15f), new Vector3(0, 1.05f, -0.08f), 0.3f, skin);
-            Head(root, new Vector3(0, 1.4f, -0.05f), look, skin, hair);
-        }
-
-        /// <summary>A palm with jointed, curled fingers. Side is -1 for one hand and 1 for the other.</summary>
-        private void Hand(Transform root, Vector3 wrist, int side, float turn, float curl, Color skin)
-        {
-            Quaternion facing = Quaternion.Euler(0, -side * turn, 0);
-            Vector3 palm = wrist + facing * new Vector3(0, -0.01f, 0.13f);
-
-            Transform flat = Shape(PrimitiveType.Sphere, "Palm", root, palm, new Vector3(0.26f, 0.15f, 0.29f), skin);
-            flat.localRotation = facing;
-
-            for (int f = 0; f < 4; f++)
-            {
-                // The little finger curls a touch more than the first.
-                float bend = curl + (side > 0 ? f : 3 - f) * 5f;
-                Vector3 knuckle = palm + facing * new Vector3((f - 1.5f) * 0.06f, 0.015f, 0.1f);
-                Vector3 joint = knuckle + facing * (Quaternion.Euler(bend * 0.45f, 0, 0) * Vector3.forward * 0.09f);
-                Vector3 tip = joint + facing * (Quaternion.Euler(bend * 1.5f, 0, 0) * Vector3.forward * 0.08f);
-
-                Limb(root, knuckle, joint, 0.062f, skin);
-                Limb(root, joint, tip, 0.054f, skin);
-            }
-
-            Vector3 thumbBase = palm + facing * new Vector3(-side * 0.1f, 0, -0.04f);
-            Vector3 thumbJoint = thumbBase + facing * new Vector3(-side * 0.05f, -0.01f, 0.08f);
-            Limb(root, thumbBase, thumbJoint, 0.08f, skin);
-            Limb(root, thumbJoint, thumbJoint + facing * new Vector3(0, -0.03f, 0.08f), 0.065f, skin);
-        }
-
-        private void Head(Transform root, Vector3 at, int index, Color skin, Color hair)
-        {
-            void Ball(string part, float x, float y, float z, float wide, float tall, float deep, Color colour) =>
-                Shape(PrimitiveType.Sphere, part, root, at + new Vector3(x, y, z), new Vector3(wide, tall, deep), colour);
-
-            var lips = new Color(0.65f, 0.27f, 0.25f);
-
-            Ball("Head", 0, 0, 0, 0.78f, 0.9f, 0.8f, skin);
-            Ball("Nose", 0, -0.04f, 0.4f, 0.11f, 0.17f, 0.14f, skin);
-            Ball("Mouth", 0, -0.22f, 0.355f, 0.24f, 0.06f, 0.07f, lips);
-
-            for (int x = -1; x <= 1; x += 2)
-            {
-                Ball("Ear", x * 0.43f, -0.02f, 0.05f, 0.11f, 0.26f, 0.18f, skin);
-                Ball("Inner ear", x * 0.485f, -0.02f, 0.06f, 0.02f, 0.13f, 0.08f, lips);
-                Ball("White", x * 0.145f, 0.08f, 0.36f, 0.13f, 0.09f, 0.07f, Color.white);
-                Ball("Pupil", x * 0.145f, 0.08f, 0.395f, 0.06f, 0.06f, 0.03f, new Color(0.1f, 0.07f, 0.05f));
-                Ball("Brow", x * 0.15f, 0.17f, 0.37f, 0.18f, 0.04f, 0.07f, hair);
-            }
-
-            // Everyone has a crown of hair; the rest is each one's own style.
-            Ball("Crown", 0, 0.24f, -0.07f, 0.84f, 0.56f, 0.84f, hair);
-            Ball("Back hair", 0, 0.07f, -0.18f, 0.8f, 0.7f, 0.56f, hair);
-
-            switch (index)
-            {
-                case 1: // long
-                    Ball("Fall", 0, -0.3f, -0.27f, 0.84f, 0.9f, 0.35f, hair);
-                    for (int x = -1; x <= 1; x += 2)
-                        Ball("Lock", x * 0.34f, -0.34f, -0.17f, 0.18f, 0.72f, 0.26f, hair);
-                    break;
-                case 2: // short and spiked
-                    for (int i = -2; i <= 2; i++)
-                        Ball("Spike", i * 0.13f, 0.5f - Mathf.Abs(i) * 0.04f, 0.06f, 0.14f, 0.26f, 0.16f, hair);
-                    break;
-                case 3: // bun
-                    Ball("Bun", 0, 0.5f, -0.22f, 0.4f, 0.36f, 0.4f, hair);
-                    for (int x = -1; x <= 1; x += 2)
-                        Ball("Lock", x * 0.34f, -0.24f, -0.12f, 0.13f, 0.34f, 0.2f, hair);
-                    break;
-                case 4: // beard and moustache
-                    Ball("Beard", 0, -0.34f, 0.2f, 0.5f, 0.32f, 0.36f, hair);
-                    Ball("Moustache", 0, -0.14f, 0.39f, 0.3f, 0.07f, 0.09f, hair);
-                    break;
-                case 5: // ponytail
-                    Ball("Tie", 0, 0.14f, -0.46f, 0.2f, 0.2f, 0.2f, new Color(0.9f, 0.3f, 0.5f));
-                    Limb(root, at + new Vector3(0, 0.1f, -0.52f), at + new Vector3(0, -0.6f, -0.62f), 0.24f, hair);
-                    break;
-            }
-        }
-
-        /// <summary>A rounded rod from one joint to the next.</summary>
-        private void Limb(Transform parent, Vector3 from, Vector3 to, float thickness, Color colour)
-        {
-            Vector3 span = to - from;
-
-            // Unity's capsule is two tall; the rounded ends overlap the joints.
-            Transform limb = Shape(PrimitiveType.Capsule, "Limb", parent, (from + to) * 0.5f,
-                new Vector3(thickness, (span.magnitude + thickness) * 0.5f, thickness), colour);
-            limb.localRotation = Quaternion.FromToRotation(Vector3.up, span);
+                    Block(root, new Vector3(x * 1.05f, FloorY + leg * 0.5f, back + z * 0.8f), new Vector3(0.18f, leg, 0.18f), chair);
         }
 
         /// <summary>A rounded oval tube lying around the table.</summary>
